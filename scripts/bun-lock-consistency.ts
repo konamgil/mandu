@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { Glob } from "bun";
-import ts from "typescript";
+import ts from "typescript-compiler-api";
 
 type DependencyBlock = Record<string, string>;
 

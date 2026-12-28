@@ -373,8 +373,7 @@ function addDarkModeCSS(content: string): string {
  * survive the compile step. Sibling `@mandujs/*` versions still attempt a
  * filesystem lookup (useful during dev / monorepo workflow); if that fails
  * — as it does inside a released binary where those modules aren't
- * node_modules-resolvable either — we fall back to the CLI version, which
- * is guaranteed to resolve because it's embedded.
+ * node_modules-resolvable either — use the declared range or the matching MCP channel.
  */
 export async function resolvePackageVersions(): Promise<{
   coreVersion: string;
@@ -420,7 +419,9 @@ export async function resolvePackageVersions(): Promise<{
     //    CLI's own embedded package.json. This keeps `mandu init` usable
     //    even when filesystem-based module resolution is impossible.
     const declared = cliPkg.dependencies?.[pkgName];
-    if (declared) return stripCaret(declared);
+    if (declared && !declared.startsWith("workspace:")) return stripCaret(declared);
+    // A standalone CLI does not depend on MCP. Its version train is independent.
+    if (workspaceDir === "mcp") return cliVersion.includes("-beta.") ? "beta" : "latest";
     return cliVersion;
   };
 
@@ -430,7 +431,7 @@ export async function resolvePackageVersions(): Promise<{
   return {
     coreVersion: `^${coreVersion}`,
     cliVersion: `^${cliVersion}`,
-    mcpVersion: `^${mcpVersion}`,
+    mcpVersion: mcpVersion === "beta" || mcpVersion === "latest" ? mcpVersion : `^${mcpVersion}`,
   };
 }
 

@@ -8,12 +8,11 @@
     "skipLibCheck": true,
     "jsx": "react-jsx",
     "types": ["bun"],
-    "baseUrl": ".",
     "paths": {
       "@/*": ["./src/*"],
-      "client/__generated__/*": ["__MANDU_BLOCKED__/no-direct-generated-import/*"],
-      "server/__generated__/*": ["__MANDU_BLOCKED__/no-direct-generated-import/*"],
-      "shared/__generated__/*": ["__MANDU_BLOCKED__/no-direct-generated-import/*"]
+      "client/__generated__/*": ["./__MANDU_BLOCKED__/no-direct-generated-import/*"],
+      "server/__generated__/*": ["./__MANDU_BLOCKED__/no-direct-generated-import/*"],
+      "shared/__generated__/*": ["./__MANDU_BLOCKED__/no-direct-generated-import/*"]
     }
   },
   "include": [

@@ -30,3 +30,17 @@ describe("template manifest generation", () => {
     expect(normalizeTemplateFileBytes(binary)).toEqual(binary);
   });
 });
+
+test("starters use the stable native TypeScript compiler and relative paths", async () => {
+  for (const name of ["default", "auth-starter", "realtime-chat"]) {
+    const dir = new URL(`../../../templates/${name}/`, import.meta.url);
+    const pkg = await Bun.file(new URL("package.json", dir)).json();
+    const config = await Bun.file(new URL("tsconfig.json", dir)).json();
+    expect(Bun.semver.satisfies("7.1.2", pkg.devDependencies.typescript)).toBe(true);
+    expect(pkg.devDependencies["@typescript/native-preview"]).toBeUndefined();
+    expect(config.compilerOptions.baseUrl).toBeUndefined();
+    for (const path of Object.values(config.compilerOptions.paths).flat()) {
+      expect(path).toMatch(/^\.\//);
+    }
+  }
+});

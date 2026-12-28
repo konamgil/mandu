@@ -1,4 +1,4 @@
-import * as ts from "typescript";
+import * as ts from "typescript-compiler-api";
 
 import type { HydrationConfig } from "../spec/schema";
 

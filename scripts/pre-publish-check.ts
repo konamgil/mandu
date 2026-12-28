@@ -9,7 +9,7 @@ import * as fs from "fs/promises";
 import { Glob } from "bun";
 import { tmpdir } from "os";
 import { join, resolve } from "path";
-import ts from "typescript";
+import ts from "typescript-compiler-api";
 import { checkPublicApiBoundary } from "./check-public-api-boundary";
 import { checkPackageBoundaries } from "./check-package-boundaries";
 import { checkTargetBoundaries } from "./check-target-boundaries";
