@@ -115,7 +115,7 @@ export interface NixpacksTomlOptions {
 }
 
 export function renderNixpacksToml(options: NixpacksTomlOptions = {}): string {
-  const bunVersion = options.bunVersion ?? "1.4.0";
+  const bunVersion = options.bunVersion ?? "1.5.0";
   const port = options.port ?? DEFAULT_PORT;
   const providers = options.providers ?? ["bun"];
   const lines = [

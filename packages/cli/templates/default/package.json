@@ -2,7 +2,7 @@
   "name": "{{PROJECT_NAME}}",
   "version": "0.1.0",
   "type": "module",
-  "packageManager": "bun@1.4.0",
+  "packageManager": "bun@1.5.0",
   "engines": {
     "bun": ">=1.4.0"
   },
@@ -33,7 +33,7 @@
     "@mandujs/cli": "{{CLI_VERSION}}",
     "@mandujs/mcp": "{{MCP_VERSION}}",
     "@tailwindcss/cli": "^4.1.0",
-    "@types/bun": "^1.4.0",
+    "@types/bun": "^1.5.0",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "tailwindcss": "^4.1.0",

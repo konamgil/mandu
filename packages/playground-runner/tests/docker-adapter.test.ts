@@ -160,8 +160,8 @@ async function collect(stream: AsyncIterable<SSEEvent>, limit = 1000): Promise<S
 // ---------------------------------------------------------------------------
 
 describe("DockerSandboxAdapter: docker run argv", () => {
-  it("pins the default sandbox to Bun 1.4.0", () => {
-    expect(DEFAULT_SANDBOX_IMAGE).toBe("oven/bun:1.4.0-slim");
+  it("pins the default sandbox to Bun 1.5.0", () => {
+    expect(DEFAULT_SANDBOX_IMAGE).toBe("oven/bun:1.5.0-slim");
   });
 
   it("includes every required security flag", () => {
