@@ -7,7 +7,7 @@ import {
 } from "../config";
 import { RoutesManifest, type RouteSpec } from "../spec/schema";
 import { scanRoutes } from "../router";
-import { runExtendedDiagnose } from "../diagnose";
+import { diagnoseProject } from "./project";
 import type {
   AgentArtifactSummary,
   AgentCommandMap,
@@ -308,7 +308,7 @@ function mapSeverity(severity: "error" | "warning" | "info" | undefined): AgentD
   return "info";
 }
 
-function diagnosticsFromDiagnose(report: Awaited<ReturnType<typeof runExtendedDiagnose>>): AgentDiagnostic[] {
+function diagnosticsFromDiagnose(report: Awaited<ReturnType<typeof diagnoseProject>>): AgentDiagnostic[] {
   return report.checks
     .filter((check) => !check.ok)
     .map((check) => ({
@@ -472,7 +472,7 @@ export async function buildAgentContext(
   let diagnose: AgentContext["diagnose"] | undefined;
   if (includeDiagnose) {
     try {
-      const report = await runExtendedDiagnose(root);
+      const report = await diagnoseProject(root);
       diagnose = {
         healthy: report.healthy,
         errorCount: report.errorCount,

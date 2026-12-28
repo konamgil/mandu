@@ -81,7 +81,7 @@ export {
   registerBuiltinTools,
   getToolCounts,
   getToolsSummary,
-} from "./tools/index.js";
+} from "./tools/registration.js";
 
 // Profile exports
 export {

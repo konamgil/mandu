@@ -350,6 +350,7 @@ export interface AgentPlan {
 }
 
 export interface BuildAgentPlanOptions {
+  rootDir?: string;
   intent: string;
 }
 

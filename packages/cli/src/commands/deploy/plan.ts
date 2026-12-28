@@ -43,7 +43,6 @@ import {
   type PlanDiffEntryKind,
 } from "@mandujs/core/compat/deploy/index";
 import type { RoutesManifest } from "@mandujs/core";
-import { resolveBrainAdapter } from "@mandujs/core/compat/brain/index";
 import { resolveManifest } from "../../util/manifest";
 import { CLI_ERROR_CODES } from "../../errors/codes";
 
@@ -165,6 +164,7 @@ export async function deployPlan(
   let infer = options.infer;
   let brainModel = "heuristic";
   if (!infer && options.useBrain) {
+    const { resolveBrainAdapter } = await import("@mandujs/core/compat/brain/index");
     const resolution = await resolveBrainAdapter({
       adapter: "auto",
       projectRoot: cwd,

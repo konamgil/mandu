@@ -1,15 +1,12 @@
 import type { RoutesManifest } from "../spec/schema";
 import type { GuardConfig } from "../guard/types";
-import {
-  KITCHEN_PREFIX,
-  KitchenHandler,
-  recordRequest,
-  type RequestEntry,
-} from "../kitchen/kitchen-handler";
+import type * as Dashboard from "../kitchen/kitchen-handler";
+import { KITCHEN_PREFIX } from "../kitchen/prefix";
 
-export type RuntimeKitchenHandler = KitchenHandler;
+export type RuntimeKitchenHandler = Dashboard.KitchenHandler;
 
 export interface RuntimeDevtoolsAdapter {
+  readonly recordRequest?: typeof Dashboard.recordRequest;
   readonly kitchen: RuntimeKitchenHandler | null;
   readonly dashboardPath: string | null;
   start(): void;
@@ -28,8 +25,12 @@ export interface CreateRuntimeDevtoolsAdapterOptions {
 export function createRuntimeDevtoolsAdapter(
   options: CreateRuntimeDevtoolsAdapterOptions
 ): RuntimeDevtoolsAdapter {
-  const kitchen = options.isDev
-    ? new KitchenHandler({
+  // startServer is synchronous. Production never loads the dashboard.
+  const dashboard = options.isDev
+    ? require("../kitchen/kitchen-handler") as typeof Dashboard
+    : null;
+  const kitchen = dashboard
+    ? new dashboard.KitchenHandler({
       rootDir: options.rootDir,
       manifest: options.manifest,
       guardConfig: options.guardConfig,
@@ -37,6 +38,7 @@ export function createRuntimeDevtoolsAdapter(
     : null;
 
   return {
+    recordRequest: dashboard?.recordRequest,
     kitchen,
     dashboardPath: kitchen ? KITCHEN_PREFIX : null,
     start() {
@@ -61,8 +63,4 @@ export function shouldRecordRuntimeRequest(pathname: string): boolean {
     !pathname.startsWith(KITCHEN_PREFIX) &&
     !pathname.startsWith("/__mandu/")
   );
-}
-
-export function recordRuntimeRequest(entry: RequestEntry): void {
-  recordRequest(entry);
 }

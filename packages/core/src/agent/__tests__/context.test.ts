@@ -169,6 +169,7 @@ describe("agent context", () => {
 
   it("builds a deterministic agent plan from intent", () => {
     const plan = buildAgentPlan({
+      rootDir: root,
       intent: "add dashboard page with API contract and partial island",
     });
 
@@ -181,12 +182,15 @@ describe("agent context", () => {
     expect(plan.filesToCreate).toContain("app/dashboard/page.tsx");
     expect(plan.filesToCreate).toContain("app/api/<name>/route.ts");
     expect(plan.mcpTools).toContain("mandu.agent.verify");
-    expect(plan.mcpTools).toContain("mandu.contract.validate");
-    expect(plan.verification.map((cmd) => cmd.command)).toContain("bun run typecheck");
+    expect(plan.mcpTools.every((name) => name.startsWith("mandu.agent."))).toBe(true);
+    expect(plan.verification.map((cmd) => cmd.command)).toEqual([
+      "mandu agent verify --changed --json --write", "mandu check",
+    ]);
   });
 
   it("writes a plan and previews apply actions without mutating files", async () => {
     const plan = buildAgentPlan({
+      rootDir: root,
       intent: "add dashboard page with API contract and partial island",
     });
     const written = await writeAgentPlan(root, plan);
@@ -219,6 +223,33 @@ describe("agent context", () => {
     expect(codex).toContain("MANDU_MCP_PROFILE=agent-core");
   });
 
+  it("requires a build for apps but not for the framework workspace itself", async () => {
+    const workspace = path.join(root, "workspace");
+    for (const name of ["core", "cli", "mcp"]) {
+      await writeFile(workspace, `packages/${name}/package.json`, "{}");
+    }
+    await writeFile(workspace, "package.json", JSON.stringify({
+      scripts: { "check:product-release": "bun test", typecheck: "tsc" },
+    }));
+    const verify = () => buildAgentVerifyReport(workspace, { includeGit: false });
+    const bare = await verify();
+    expect(bare.diagnostics.some((d) => d.title === "manifest_freshness")).toBe(false);
+    expect(bare.notes.some((note) => note.includes("Framework workspace"))).toBe(true);
+    await writeFile(workspace, "app/page.tsx", "export default function Page() { return null; }");
+    expect((await verify()).diagnostics.some((d) => d.title === "manifest_freshness")).toBe(true);
+  });
+
+  it("reports contract problems once and respects the contract switch", async () => {
+    await fs.unlink(path.join(root, "spec/contracts/ping.contract.ts"));
+    const options = { includeGit: false, includeDiagnose: false, changedOnly: false };
+    const report = await buildAgentVerifyReport(root, options);
+    const missing = report.diagnostics.filter((d) => d.title === "CONTRACT_NOT_FOUND");
+    expect(missing.map((d) => d.source)).toEqual(["contract"]);
+    expect(report.ok).toBe(false);
+    const skipped = await buildAgentVerifyReport(root, { ...options, includeContract: false });
+    expect(skipped.diagnostics.some((d) => d.title === "CONTRACT_NOT_FOUND")).toBe(false);
+  });
+
   it("builds and writes the agent verify report", async () => {
     const report = await buildAgentVerifyReport(root, {
       includeDiagnose: false,
@@ -230,7 +261,7 @@ describe("agent context", () => {
     expect(report.framework).toBe("mandu");
     expect(report.ok).toBe(true);
     expect(report.checks.map((check) => check.id)).toEqual(["internal-api", "manifest"]);
-    expect(report.suggestedCommands.map((cmd) => cmd.command)).toContain("bun run typecheck");
+    expect(report.suggestedCommands.map((cmd) => cmd.command)).toContain("mandu check");
     expect(report.nextRepairInput).toBe(".mandu/agent-verify.json");
 
     const result = await writeAgentVerifyReport(root, report);

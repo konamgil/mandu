@@ -361,7 +361,7 @@ export async function agent(options: AgentCommandOptions = {}): Promise<boolean>
           console.error("Usage: mandu agent plan \"<task>\" --json");
           return false;
         }
-        plan = buildAgentPlan({ intent });
+        plan = buildAgentPlan({ intent, rootDir });
       }
       if (options.write) {
         const result = await writeAgentPlan(rootDir, plan);

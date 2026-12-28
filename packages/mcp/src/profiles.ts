@@ -9,9 +9,11 @@
 
 export type McpProfile = "agent-core" | "agent-full" | "internal";
 
+const PRODUCT_CATEGORIES = ["agent", "docs"];
+
 export const PROFILE_CATEGORIES: Record<McpProfile, string[] | null> = {
-  "agent-core": ["agent", "docs"],
-  "agent-full": ["agent", "docs"],
+  "agent-core": [...PRODUCT_CATEGORIES],
+  "agent-full": [...PRODUCT_CATEGORIES],
   internal: null,
 };
 
@@ -20,7 +22,6 @@ export const PROFILE_CATEGORIES: Record<McpProfile, string[] | null> = {
  *
  * Every new tool category in `TOOL_MODULES` MUST be classified into one of:
  *   - `PROFILE_CATEGORIES["agent-core"]` — canonical agent loop
- *   - `PROFILE_CATEGORIES["agent-full"]` — domain work for agents
  *   - `EXPERT_ONLY_CATEGORIES`           — internal plumbing
  *
  * `profile-coverage.test.ts` fails CI if a new category is left unclassified,

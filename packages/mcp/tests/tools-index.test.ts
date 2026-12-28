@@ -132,6 +132,14 @@ describe("builtin MCP tool module registry", () => {
     expect(mcpToolRegistry.get("mandu.route.list")).toBeUndefined();
   });
 
+  test("default registration drops previously registered internal tools", () => {
+    registerBuiltinTools(process.cwd(), undefined, undefined, { profile: "internal" });
+    expect(mcpToolRegistry.getCategories()).toContain("negotiate");
+    registerBuiltinTools(process.cwd());
+    expect(mcpToolRegistry.getCategories().sort()).toEqual(["agent", "docs"]);
+    expect(mcpToolRegistry.size).toBe(8);
+  });
+
   test("provider deployment tools are not registered by the product server", () => {
     expect(TOOL_MODULES.map((module) => module.category)).not.toContain("deploy-plan");
     expect(TOOL_MODULES.map((module) => module.category)).not.toContain("deploy-preview");

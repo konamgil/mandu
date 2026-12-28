@@ -1,3 +1,4 @@
+import { projectChecks } from "./project";
 import fs from "fs/promises";
 import path from "path";
 import { createHash } from "node:crypto";
@@ -45,16 +46,16 @@ function inferDomains(intent: string): AgentDomain[] {
 }
 
 function filesToRead(domains: AgentDomain[]): string[] {
-  const out: string[] = ["docs/plans/20_agent_surface_consolidation_plan.md"];
+  const out: string[] = ["AGENTS.md", "package.json"];
   if (domains.includes("route")) out.push("app/", ".mandu/routes.manifest.json");
   if (domains.includes("api")) out.push("app/api/", "spec/contracts/");
-  if (domains.includes("contract")) out.push("spec/contracts/", "docs/resource-architecture.md");
-  if (domains.includes("slot")) out.push("spec/slots/", "packages/mcp/src/resources/skills/mandu-slot/SKILL.md");
-  if (domains.includes("hydration")) out.push("packages/mcp/src/resources/skills/mandu-hydration/SKILL.md", "app/**/*.partial.tsx");
-  if (domains.includes("guard")) out.push("mandu.config.ts", "packages/mcp/src/resources/skills/mandu-guard/SKILL.md");
-  if (domains.includes("testing")) out.push("packages/mcp/src/resources/skills/mandu-testing/SKILL.md");
-  if (domains.includes("deploy")) out.push(".mandu/deploy.intent.json", "docs/deploy/README.md");
-  if (domains.includes("design")) out.push("DESIGN.md", "packages/mcp/src/resources/skills/mandu-ui/SKILL.md");
+  if (domains.includes("contract")) out.push("spec/contracts/");
+  if (domains.includes("slot")) out.push("spec/slots/");
+  if (domains.includes("hydration")) out.push("app/**/*.partial.tsx");
+  if (domains.includes("guard")) out.push("mandu.config.ts");
+  if (domains.includes("testing")) out.push("tests/");
+  if (domains.includes("deploy")) out.push(".mandu/deploy.intent.json");
+  if (domains.includes("design")) out.push("DESIGN.md");
   if (domains.includes("db")) out.push("spec/resources/", "spec/migrations/");
   return unique(out);
 }
@@ -70,22 +71,8 @@ function filesToCreate(intent: string, domains: AgentDomain[]): string[] {
   if (domains.includes("contract")) out.push("spec/contracts/<name>.contract.ts");
   if (domains.includes("slot")) out.push("spec/slots/<name>.slot.ts");
   if (domains.includes("hydration")) out.push("app/<route>/<component>.partial.tsx");
-  if (domains.includes("testing")) out.push("packages/<target>/__tests__/<feature>.test.ts");
+  if (domains.includes("testing")) out.push("tests/<feature>.test.ts");
   if (domains.includes("docs")) out.push("docs/<topic>.md");
-  return unique(out);
-}
-
-function mcpTools(domains: AgentDomain[]): string[] {
-  const out = ["mandu.agent.context", "mandu.agent.verify"];
-  if (domains.includes("route")) out.push("mandu.route.list", "mandu.generate");
-  if (domains.includes("api")) out.push("mandu.generate", "mandu.contract.create");
-  if (domains.includes("contract")) out.push("mandu.contract.validate", "mandu.contract.openapi");
-  if (domains.includes("slot")) out.push("mandu.slot.validate", "mandu.slot.constraints");
-  if (domains.includes("hydration")) out.push("mandu.island.list", "mandu.hydration.set");
-  if (domains.includes("guard")) out.push("mandu.guard.check", "mandu.guard.explain");
-  if (domains.includes("testing")) out.push("mandu.run.tests", "mandu.ate.generate");
-  if (domains.includes("deploy")) out.push("mandu.deploy.plan", "mandu.deploy.compile");
-  if (domains.includes("design")) out.push("mandu.design.get", "mandu.design.check");
   return unique(out);
 }
 
@@ -102,7 +89,8 @@ function risks(domains: AgentDomain[]): AgentPlanRisk[] {
   return out;
 }
 
-function verification(domains: AgentDomain[]): AgentVerificationStep[] {
+function verification(domains: AgentDomain[], root: string): AgentVerificationStep[] {
+  const { framework, typecheck } = projectChecks(root);
   const out: AgentVerificationStep[] = [
     {
       id: "agent-verify",
@@ -110,13 +98,17 @@ function verification(domains: AgentDomain[]): AgentVerificationStep[] {
       reason: "Canonical post-change verification gate.",
       required: true,
     },
-    {
-      id: "typecheck",
-      command: "bun run typecheck",
-      reason: "Type boundary check for generated or edited TypeScript.",
-      required: true,
-    },
   ];
+  if (typecheck === "bun run typecheck") {
+    out.push({ id: "typecheck", command: typecheck, reason: "Check project types.", required: true });
+  }
+  if (!framework) {
+    out.push({
+      id: "check", command: "mandu check",
+      reason: "Validate the app's routes, architecture, slots and contracts.", required: true,
+    });
+    return out;
+  }
   if (domains.includes("hydration") || domains.includes("route")) {
     out.push({
       id: "hydration-route-tests",
@@ -141,7 +133,7 @@ function verification(domains: AgentDomain[]): AgentVerificationStep[] {
       required: true,
     });
   }
-  return unique(out.map((item) => JSON.stringify(item))).map((item) => JSON.parse(item) as AgentVerificationStep);
+  return out;
 }
 
 export function buildAgentPlan(options: BuildAgentPlanOptions): AgentPlan {
@@ -164,12 +156,15 @@ export function buildAgentPlan(options: BuildAgentPlanOptions): AgentPlan {
     filesToRead: filesToRead(domains),
     filesToCreate: filesToCreate(intent, domains),
     filesToModify: [],
-    mcpTools: mcpTools(domains),
+    mcpTools: [
+      "mandu.agent.context", "mandu.agent.plan", "mandu.agent.apply",
+      "mandu.agent.verify", "mandu.agent.repair",
+    ],
     risks: risks(domains),
-    verification: verification(domains),
+    verification: verification(domains, options.rootDir ?? process.cwd()),
     notes: [
       "This deterministic plan is intentionally conservative. It does not execute edits.",
-      "Prefer MCP/domain tools before direct file edits, then run agent verify.",
+      "Use the agent tools when available or run mandu agent verify after editing.",
     ],
     executable: false,
   };

@@ -6,7 +6,6 @@
 
 import {
   generateManifest,
-  scanRoutes,
   checkDirectory,
   printReport,
   getPreset,
@@ -43,7 +42,8 @@ interface ManifestCheckDeps {
 export async function runManifestGuardWithAutoHeal(
   manifest: Parameters<typeof runGuardCheck>[0],
   rootDir: string,
-  deps: ManifestCheckDeps = { runGuardCheck, runAutoCorrect, isAutoCorrectableViolation }
+  deps: ManifestCheckDeps = { runGuardCheck, runAutoCorrect, isAutoCorrectableViolation },
+  allowFix = true,
 ): Promise<{
   passed: boolean;
   violations: number;
@@ -54,7 +54,7 @@ export async function runManifestGuardWithAutoHeal(
   let checkResult = await deps.runGuardCheck(manifest, rootDir);
   let autoHealed = false;
 
-  if (!checkResult.passed) {
+  if (allowFix && !checkResult.passed) {
     const hasAutoCorrectableViolation = checkResult.violations.some(
       deps.isAutoCorrectableViolation
     );
@@ -79,48 +79,32 @@ export async function runManifestGuardWithAutoHeal(
   };
 }
 
-/**
- * Detect whether `oxlint` is reachable from the project — either via a
- * local devDependency (`node_modules/.bin/oxlint`) or the host's PATH.
- * Deliberately cheap: a single `stat()` on the local bin + a `bun x
- * oxlint --version` fallback. Returns `true` on first hit.
- */
-async function isOxlintAvailable(rootDir: string): Promise<boolean> {
-  const binName = process.platform === "win32" ? "oxlint.exe" : "oxlint";
-  const localBin = path.resolve(rootDir, "node_modules", ".bin", binName);
-  if (await Bun.file(localBin).exists()) return true;
-  try {
-    const proc = Bun.spawn({
-      cmd: ["bun", "x", "oxlint", "--version"],
-      cwd: rootDir,
-      stdout: "ignore",
-      stderr: "ignore",
-    });
-    const code = await proc.exited;
-    return code === 0;
-  } catch {
-    return false;
-  }
+// An optional check must not download an executable on a clean checkout.
+function findOxlint(rootDir: string): string | null {
+  return Bun.which("oxlint", { PATH: path.join(rootDir, "node_modules", ".bin") })
+    ?? Bun.which("oxlint");
 }
 
 /**
  * Run oxlint once and parse the `Found N warnings and M errors` tail
- * from stderr. Returns `null` when the parser miss — we don't guess.
+ * from either output stream. Returns `null` when the parser miss — we don't guess.
  */
-async function runOxlintOnce(rootDir: string): Promise<{ errors: number; warnings: number } | null> {
+async function runOxlintOnce(rootDir: string, binary: string): Promise<{ errors: number; warnings: number } | null> {
   try {
     const proc = Bun.spawn({
-      cmd: ["bun", "x", "oxlint", "."],
+      // Check authored sources. Staged apps can contain junctions to the
+      // entire workspace and compiled bundles under .mandu.
+      cmd: [binary, ".", "--ignore-pattern", "node_modules/**", "--ignore-pattern", ".mandu/**"],
       cwd: rootDir,
       stdout: "pipe",
       stderr: "pipe",
     });
-    const [stderr] = await Promise.all([
+    const [stderr, stdout] = await Promise.all([
       new Response(proc.stderr).text(),
       new Response(proc.stdout).text(),
     ]);
     await proc.exited;
-    const match = stderr.match(/Found (\d+) warnings? and (\d+) errors?/);
+    const match = (stderr + stdout).match(/Found (\d+) warnings? and (\d+) errors?/);
     if (!match) return null;
     return { warnings: Number(match[1]), errors: Number(match[2]) };
   } catch {
@@ -176,14 +160,15 @@ export async function check(): Promise<boolean> {
     routesSummary.enabled = true;
 
     try {
-      if (format === "console") {
-        const result = await generateManifest(rootDir, {
-          scanner: config.fsRoutes,
-        });
-        routesSummary.count = result.manifest.routes.length;
-        routesSummary.warnings = result.warnings;
-        fsRoutesManifest = result.manifest;
+      const result = await generateManifest(rootDir, {
+        scanner: config.fsRoutes,
+        write: format === "console",
+      });
+      routesSummary.count = result.manifest.routes.length;
+      routesSummary.warnings = result.warnings;
+      fsRoutesManifest = result.manifest;
 
+      if (format === "console") {
         if (quiet) {
           print(`✅ FS Routes: ${routesSummary.count}`);
         } else {
@@ -202,10 +187,6 @@ export async function check(): Promise<boolean> {
         if (!quiet) {
           log("");
         }
-      } else {
-        const scan = await scanRoutes(rootDir, config.fsRoutes);
-        routesSummary.count = scan.routes.length;
-        routesSummary.warnings = scan.errors.map((e) => `${e.type}: ${e.message}`);
       }
     } catch (error) {
       success = false;
@@ -248,7 +229,7 @@ export async function check(): Promise<boolean> {
     }
   }
 
-  // 3) Manifest Guard check (only when spec file exists)
+  // 3) Check freshly linked routes, even before the first build.
   let manifestGuardSummary: {
     enabled: boolean;
     passed: boolean;
@@ -256,16 +237,19 @@ export async function check(): Promise<boolean> {
     errors?: string[];
     autoHealed?: boolean;
     nextAction?: string;
+    diagnostics?: Awaited<ReturnType<typeof runGuardCheck>>["violations"];
   } = {
     enabled: false,
     passed: true,
     violations: 0,
   };
 
-  if (hasSpec) {
+  if (fsRoutesManifest || hasSpec) {
     manifestGuardSummary.enabled = true;
 
-    const manifestResult = await loadManifest(specPath);
+    const manifestResult = fsRoutesManifest
+      ? { success: true, data: fsRoutesManifest, errors: [] }
+      : await loadManifest(specPath);
     if (!manifestResult.success || !manifestResult.data) {
       manifestGuardSummary.passed = false;
       manifestGuardSummary.errors = manifestResult.errors ?? ["Failed to load spec"];
@@ -276,7 +260,10 @@ export async function check(): Promise<boolean> {
         manifestResult.errors?.forEach((e) => console.error(`  - ${e}`));
       }
     } else {
-      const guardResult = await runManifestGuardWithAutoHeal(manifestResult.data, rootDir);
+      const guardResult = await runManifestGuardWithAutoHeal(
+        manifestResult.data, rootDir, undefined, format === "console",
+      );
+      manifestGuardSummary.diagnostics = guardResult.checkResult.violations;
       manifestGuardSummary.passed = guardResult.passed;
       manifestGuardSummary.violations = guardResult.violations;
       manifestGuardSummary.autoHealed = guardResult.autoHealed;
@@ -350,10 +337,10 @@ export async function check(): Promise<boolean> {
     skipped: false,
   };
   {
-    const available = await isOxlintAvailable(rootDir);
-    if (available) {
+    const binary = findOxlint(rootDir);
+    if (binary) {
       lintSummary.enabled = true;
-      const result = await runOxlintOnce(rootDir);
+      const result = await runOxlintOnce(rootDir, binary);
       if (result) {
         lintSummary.errors = result.errors;
         lintSummary.warnings = result.warnings;
@@ -393,7 +380,6 @@ export async function check(): Promise<boolean> {
   // Only runs when:
   //   - `experimental.reactCompiler.enabled: true` in mandu.config.ts
   //   - A manifest was generated above (needs hydrated routes)
-  //   - Output format is console (JSON mode keeps a minimal summary)
   //
   // Peer deps (`eslint`, `eslint-plugin-react-compiler`) are optional;
   // the runner logs a single warning and returns `[]` when absent so
@@ -483,6 +469,8 @@ export async function check(): Promise<boolean> {
         errors: configGuardResult.errors,
         warnings: configGuardResult.warnings,
       },
+      lint: lintSummary,
+      compiler: { enabled: resolvedRc.enabled, skipped: compilerSkipped, diagnostics: compilerDiagnostics },
       legacy: manifestGuardSummary,
     };
     console.log(JSON.stringify(summary, null, 2));

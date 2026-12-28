@@ -129,7 +129,7 @@ async function runAgentPlan(
             ? input.rollbackPolicy
             : undefined,
       })
-    : buildAgentPlan({ intent });
+    : buildAgentPlan({ intent, rootDir: cwd });
 
   if (boolOrDefault(input.writePlan, false)) {
     const { path, plan: written } = await writeAgentPlan(cwd, plan);

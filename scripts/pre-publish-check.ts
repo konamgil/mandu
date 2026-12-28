@@ -703,6 +703,7 @@ console.log("🥟 Step 5.8: Reference app Golden Paths...\n");
 try {
   execSync("bun run test:reference-apps", { stdio: "inherit", cwd: process.cwd() });
 } catch {
+  console.error("  ❌ Reference app verification failed. Reproduce with bun run test:reference-apps.");
   hasIssues = true;
 }
 
@@ -929,10 +930,8 @@ console.log();
 // 최종 결과
 if (hasIssues) {
   console.error("❌ Pre-publish check FAILED!");
-  console.error("\n💡 Fix:");
-  console.error("   1. Run: bun install");
-  console.error("   2. Commit updated bun.lock");
-  console.error("   3. Re-run publish");
+  const retry = productRelease ? "check:product-release" : "check:publish";
+  console.error(`Review the failed step above, then run bun run ${retry}.`);
   process.exit(1);
 } else {
   console.log("✅ Pre-publish check PASSED!");

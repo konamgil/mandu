@@ -42,6 +42,9 @@ export interface FSGenerateResult {
  * 매니페스트 생성 옵션
  */
 export interface GenerateOptions {
+  /** Build the same auto-linked manifest in memory for read-only checks. */
+  write?: boolean;
+
   /** 스캐너 설정 */
   scanner?: Partial<FSScannerConfig>;
 
@@ -273,14 +276,13 @@ export async function generateManifest(
   const scanResult = await scanRoutes(rootDir, scannerConfig);
 
   // 스캔 에러 체크
-  if (scanResult.errors.length > 0) {
-    const errorMessages = scanResult.errors.map((e) => `${e.type}: ${e.message}`);
-    console.warn("FS Routes scan warnings:", errorMessages);
+  const warnings = scanResult.errors.map((e) => `${e.type}: ${e.message}`);
+  if (warnings.length > 0 && options.write !== false) {
+    console.warn("FS Routes scan warnings:", warnings);
   }
 
   // FS Routes 매니페스트 생성
   let manifest = scanResultToManifest(scanResult);
-  const warnings: string[] = [];
 
   // Auto-linking: spec/slots/, spec/contracts/ 자동 연결
   await resolveAutoLinks(manifest, rootDir);
@@ -312,7 +314,6 @@ export async function generateManifest(
   // 기존 매니페스트에서 사용자 설정 필드 보존 (clientModule, hydration 등)
   const outputPath = options.outputPath ?? ".mandu/routes.manifest.json";
   const outputFullPath = join(rootDir, outputPath);
-  await mkdir(dirname(outputFullPath), { recursive: true });
 
   try {
     const existingRaw = await readFile(outputFullPath, "utf-8");
@@ -370,7 +371,10 @@ export async function generateManifest(
     // 기존 매니페스트가 없으면 무시
   }
 
-  await writeFile(outputFullPath, JSON.stringify(manifest, null, 2), "utf-8");
+  if (options.write !== false) {
+    await mkdir(dirname(outputFullPath), { recursive: true });
+    await writeFile(outputFullPath, JSON.stringify(manifest, null, 2), "utf-8");
+  }
 
   return {
     manifest,

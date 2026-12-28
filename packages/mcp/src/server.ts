@@ -26,7 +26,7 @@ import { startWatcher } from "@mandujs/core/compat/watcher/index";
 
 // DNA-001: 플러그인 기반 도구 레지스트리
 import { mcpToolRegistry } from "./registry/mcp-tool-registry.js";
-import { registerBuiltinTools, getToolsSummary } from "./tools/index.js";
+import { registerBuiltinTools, getToolsSummary } from "./tools/registration.js";
 
 // DNA-007: 에러 처리
 
@@ -536,4 +536,4 @@ export async function startServer(projectRoot?: string): Promise<void> {
 // Re-exports
 export { mcpToolRegistry } from "./registry/mcp-tool-registry.js";
 export { mcpHookRegistry } from "./hooks/mcp-hooks.js";
-export { registerBuiltinTools } from "./tools/index.js";
+export { registerBuiltinTools } from "./tools/registration.js";

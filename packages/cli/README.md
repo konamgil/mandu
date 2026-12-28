@@ -354,7 +354,7 @@ Mandu automatically configures MCP (Model Context Protocol) for AI coding agents
 | Claude Desktop | `.claude.json` | Yes |
 | Gemini CLI | `.gemini/settings.json` | Yes |
 
-The `@mandujs/mcp` server provides tools like `mandu_negotiate`, `mandu_generate_scaffold`, `mandu_guard`, and more — enabling AI agents to scaffold, validate, and maintain architecture automatically.
+The default `@mandujs/mcp` profile exposes six agent actions and two documentation tools. Start with `mandu.agent.context` and verify changes with `mandu.agent.verify`.
 
 ## Requirements
 

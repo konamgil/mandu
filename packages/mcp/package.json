@@ -13,7 +13,11 @@
     ".": "./src/index.ts"
   },
   "files": [
-    "src/**/*"
+    "src/**/*",
+    "!src/**/__tests__/**",
+    "!src/**/*.test.ts",
+    "!src/**/*.test.tsx",
+    "!src/tools/ate*.ts"
   ],
   "keywords": [
     "mandu",

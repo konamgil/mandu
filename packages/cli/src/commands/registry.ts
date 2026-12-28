@@ -621,7 +621,7 @@ registerCommand({
 
 registerCommand({
   id: "check",
-  description: "Integrated FS Routes + Guard check",
+  description: "Check routes, architecture, slots and contracts",
   exitOnSuccess: true,
   async run() {
     const { check } = await import("./check");

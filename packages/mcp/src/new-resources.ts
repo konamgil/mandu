@@ -9,8 +9,6 @@ import path from "path";
 import { readConfig, readJsonFile } from "./utils/project.js";
 import { loadManduConfig, loadManifest } from "@mandujs/core";
 import { eventBus } from "@mandujs/core/compat/observability/index";
-import { computeAgentStats } from "@mandujs/core/compat/kitchen/index";
-import { getDevServerState } from "./tools/project.js";
 
 export const manduResourceDefinitions: Resource[] = [
   {
@@ -116,7 +114,7 @@ export function manduResourceHandlers(projectRoot: string): Record<string, Resou
 
     "mandu://agent-stats": async () => {
       // Phase 5-2: per-agent (sessionId) MCP tool usage aggregation
-      return jsonResult("mandu://agent-stats", computeAgentStats());
+      return jsonResult("mandu://agent-stats", (await import("@mandujs/core/compat/kitchen/index")).computeAgentStats());
     },
 
     "mandu://errors": async () => {
@@ -124,7 +122,7 @@ export function manduResourceHandlers(projectRoot: string): Record<string, Resou
 
       // Try Kitchen DevTools error log from running dev server
       let port: number | undefined;
-      const serverState = getDevServerState();
+      const serverState = (await import("./tools/project.js")).getDevServerState();
       if (serverState) {
         for (const line of serverState.output) {
           const m = line.match(/https?:\/\/localhost:(\d+)/);

@@ -1,6 +1,6 @@
+import { diagnoseProject, projectChecks } from "./project";
 import fs from "fs/promises";
 import path from "path";
-import { runExtendedDiagnose } from "../diagnose";
 import { runContractGuardCheck, runGuardCheck, type GuardViolation } from "../guard";
 import { loadManifest } from "../spec/load";
 import type { ContractViolation } from "../guard/contract-guard";
@@ -210,6 +210,7 @@ function matchesChanged(
 }
 
 function commandSuggestions(
+  project: ReturnType<typeof projectChecks>,
   changedFiles: string[],
   diagnostics: AgentDiagnostic[],
   changedFileReasons: AgentChangedFileReason[] = [],
@@ -223,12 +224,12 @@ function commandSuggestions(
   };
 
   if (files.length === 0) {
-    add("bun run typecheck", "No changed-file set was available; run the broad type gate.", true);
+    add(project.typecheck, "No changed-file set was available; run the project check.", true);
     return out;
   }
 
   if (files.some((file) => /\.(ts|tsx|js|jsx)$/.test(file))) {
-    add("bun run typecheck", "TypeScript/JavaScript files changed.", true);
+    add(project.typecheck, "TypeScript/JavaScript files changed.", true);
   }
 
   const changedTests = files.filter((file) => /\.test\.(ts|tsx|js|jsx)$/.test(file));
@@ -246,7 +247,7 @@ function commandSuggestions(
     add("bun test packages/mcp/tests", "MCP package files changed.", true);
   }
   if (files.some((file) => file.includes("package.json") || file === "bun.lock")) {
-    add("bun run check:publish", "Package metadata or lockfile changed.", true);
+    add(project.framework ? "bun run check:publish" : "mandu check", "Package metadata or lockfile changed.", true);
   }
   if (files.some(isHydrationSensitiveEdit)) {
     add("bun run test:hydration-boundary", "Hydration-sensitive runtime/router/bundler files changed.", true);
@@ -278,6 +279,7 @@ function isInternalApiEdit(file: string): boolean {
 function isHydrationSensitiveEdit(file: string): boolean {
   return [
     "packages/core/src/runtime/page-render-response.ts",
+    "packages/core/src/runtime/legacy-hydration.ts",
     "packages/core/src/runtime/server.ts",
     "packages/core/src/runtime/ssr.ts",
     "packages/core/src/runtime/streaming-ssr.ts",
@@ -293,14 +295,14 @@ function isHydrationSensitiveEdit(file: string): boolean {
   ].includes(file);
 }
 
-function changedFileReason(file: string): AgentChangedFileReason {
+function changedFileReason(file: string, project: ReturnType<typeof projectChecks>): AgentChangedFileReason {
   const normalized = normalizePath(file) ?? file;
   const reasons: string[] = [];
   const recommendedChecks: string[] = [];
 
   if (/\.(ts|tsx|js|jsx)$/.test(normalized)) {
     reasons.push("Source code changed.");
-    recommendedChecks.push("bun run typecheck");
+    recommendedChecks.push(project.typecheck);
   }
   if (/\.test\.(ts|tsx|js|jsx)$/.test(normalized)) {
     reasons.push("Test code changed.");
@@ -316,11 +318,11 @@ function changedFileReason(file: string): AgentChangedFileReason {
   }
   if (normalized.startsWith("docs/") || normalized.endsWith("README.md") || normalized.endsWith("README.ko.md")) {
     reasons.push("User-facing documentation changed.");
-    recommendedChecks.push("bun run check:docs-drift");
+    if (project.framework) recommendedChecks.push("bun run check:docs-drift");
   }
   if (normalized === "package.json" || normalized === "bun.lock" || normalized.endsWith("/package.json")) {
     reasons.push("Package metadata or dependency graph changed.");
-    recommendedChecks.push("bun run check:publish");
+    recommendedChecks.push(project.framework ? "bun run check:publish" : "mandu check");
   }
   if (isHydrationSensitiveEdit(normalized)) {
     reasons.push("Hydration/runtime/client boundary behavior changed.");
@@ -345,11 +347,11 @@ function changedFileReason(file: string): AgentChangedFileReason {
   };
 }
 
-function buildChangedFileReasons(changedFiles: string[]): AgentChangedFileReason[] {
+function buildChangedFileReasons(changedFiles: string[], project: ReturnType<typeof projectChecks>): AgentChangedFileReason[] {
   return changedFiles
     .map(normalizePath)
     .filter((file): file is string => Boolean(file))
-    .map(changedFileReason);
+    .map((file) => changedFileReason(file, project));
 }
 
 function internalApiDiagnostics(changedFileReasons: AgentChangedFileReason[]): AgentDiagnostic[] {
@@ -404,9 +406,10 @@ export async function buildAgentVerifyReport(
   options: BuildAgentVerifyOptions = {},
 ): Promise<AgentVerifyReport> {
   const root = path.resolve(rootDir);
+  const project = projectChecks(root);
   const changed = await collectChangedFiles(root, options);
   const changedSet = new Set(changed.files.map(normalizePath).filter((value): value is string => Boolean(value)));
-  const changedFileReasons = buildChangedFileReasons(changed.files);
+  const changedFileReasons = buildChangedFileReasons(changed.files, project);
   const context = await buildAgentContext(root, {
     includeDiagnose: false,
     includeGit: false,
@@ -422,7 +425,7 @@ export async function buildAgentVerifyReport(
 
   if (options.includeDiagnose !== false) {
     try {
-      const report = await runExtendedDiagnose(root);
+      const report = await diagnoseProject(root, project);
       const diagnoseDiagnostics = report.checks
         .filter((item) => !item.ok)
         .map(diagnoseDiagnostic);
@@ -452,8 +455,12 @@ export async function buildAgentVerifyReport(
     }
   }
 
-  const manifestResult = await loadManifest(path.join(root, ".mandu", "routes.manifest.json"));
-  if (!manifestResult.success || !manifestResult.data) {
+  const manifestResult = project.workspaceOnly
+    ? null
+    : await loadManifest(path.join(root, ".mandu", "routes.manifest.json"));
+  if (!manifestResult) {
+    notes.push("Framework workspace has no app manifest. Run product and reference-app checks for release.");
+  } else if (!manifestResult.success || !manifestResult.data) {
     const diag: AgentDiagnostic = {
       code: "MANDU_VERIFY_MANIFEST_UNAVAILABLE",
       severity: "warning",
@@ -475,9 +482,16 @@ export async function buildAgentVerifyReport(
       routes: manifestResult.data.routes.length,
     }));
 
-    if (options.includeGuard !== false) {
-      const guardResult = await runGuardCheck(manifestResult.data, root);
+    // Guard already checks contracts and applies the project's severity policy.
+    // Report each violation once, under its own source and changed-file filter.
+    const guardResult = options.includeGuard !== false
+      ? await runGuardCheck(manifestResult.data, root)
+      : undefined;
+    const isContract = (v: GuardViolation): v is ContractViolation =>
+      v.ruleId.startsWith("CONTRACT_") && "routeId" in v;
+    if (guardResult) {
       const guardDiagnostics = guardResult.violations
+        .filter((violation) => !isContract(violation))
         .map((violation) => guardDiagnostic(violation, "guard"))
         .filter((diag) => !options.changedOnly || matchesChanged(diag, changedSet));
       diagnostics.push(...guardDiagnostics);
@@ -487,7 +501,9 @@ export async function buildAgentVerifyReport(
     }
 
     if (options.includeContract !== false) {
-      const contractViolations: ContractViolation[] = await runContractGuardCheck(manifestResult.data, root);
+      const contractViolations = guardResult
+        ? guardResult.violations.filter(isContract)
+        : await runContractGuardCheck(manifestResult.data, root);
       const contractDiagnostics = contractViolations
         .map((violation) => ({
           violation,
@@ -518,7 +534,7 @@ export async function buildAgentVerifyReport(
     ok,
     checks,
     diagnostics,
-    suggestedCommands: commandSuggestions(changed.files, diagnostics, changedFileReasons),
+    suggestedCommands: commandSuggestions(project, changed.files, diagnostics, changedFileReasons),
     nextRepairInput: AGENT_VERIFY_RELATIVE_PATH,
   };
 }

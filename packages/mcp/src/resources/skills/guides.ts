@@ -649,65 +649,11 @@ export default {
 };
 \`\`\`
 
-## MCP 도구
+## 검증과 수정
 
-\`\`\`typescript
-// 아키텍처 검사
-mandu_guard_check()
-
-// 파일 위치 검사
-mandu_check_location({ filePath: "src/features/auth/index.ts" })
-
-// import 검사
-mandu_check_import({
-  fromFile: "src/features/auth/index.ts",
-  importPath: "@/entities/user"
-})
-
-// 아키텍처 규칙 조회
-mandu_get_architecture()
-\`\`\`
-
-## 실시간 감시
-
-\`\`\`bash
-# CLI로 시작
-bunx mandu guard arch --watch
-
-# 또는 MCP로 시작
-mandu_watch_start()
-\`\`\`
-
-### 감시 이벤트
-
-파일 변경 시 자동으로:
-1. 아키텍처 규칙 검사
-2. 위반 감지 시 경고
-3. MCP push notification (에이전트에게 알림)
-
-## 리포트
-
-\`\`\`bash
-# Markdown 리포트 생성
-bunx mandu guard arch --output report.md --report-format markdown
-
-# JSON 리포트
-bunx mandu guard arch --output report.json --report-format json
-\`\`\`
-
-## 자동 수정
-
-일부 위반은 자동 수정 가능:
-
-\`\`\`bash
-bunx mandu guard arch --auto-correct
-\`\`\`
-
-또는 MCP:
-
-\`\`\`typescript
-mandu_doctor({ autoFix: true })
-\`\`\`
+CLI에서는 \`mandu check --json\`으로 경로와 아키텍처 위반을 확인합니다.
+MCP에서는 \`mandu.agent.verify\` 결과의 파일과 규칙 ID를 확인하고
+\`mandu.agent.repair\`로 수정 제안을 검토합니다. 변경 후 다시 검증합니다.
 
 ## 폴더 구조 예시 (Mandu 프리셋)
 
@@ -1041,40 +987,6 @@ export const metadata: Metadata = {
     androidAppName: 'My App',
   },
 }
-\`\`\`
-
-## MCP 도구
-
-\`\`\`typescript
-// SEO 메타데이터 미리보기
-mandu_preview_seo({ metadata: { title: 'Test', description: 'Test desc' } })
-
-// Sitemap 미리보기
-mandu_generate_sitemap_preview({
-  entries: [{ url: 'https://example.com', priority: 1.0 }]
-})
-
-// Robots.txt 미리보기
-mandu_generate_robots_preview({
-  rules: { userAgent: '*', allow: '/' },
-  sitemap: 'https://example.com/sitemap.xml'
-})
-
-// JSON-LD 생성
-mandu_create_jsonld({
-  type: 'Article',
-  data: { headline: 'Title', author: 'Name', datePublished: '2024-01-15' }
-})
-
-// SEO 파일 생성
-mandu_write_seo_file({ fileType: 'sitemap' })
-mandu_write_seo_file({ fileType: 'robots' })
-
-// SEO 분석
-mandu_seo_analyze({
-  metadata: { title: 'Test', description: 'Test' },
-  url: 'https://example.com/page'
-})
 \`\`\`
 
 ## SEO 체크리스트

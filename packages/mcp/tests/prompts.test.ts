@@ -2,6 +2,7 @@
  * MCP Prompts – definition structure & handler tests
  */
 import { describe, it, expect } from "bun:test";
+import { builtinModules } from "../src/tools/registration";
 import { manduPrompts, getPromptResult } from "../src/prompts";
 
 describe("manduPrompts", () => {
@@ -54,6 +55,18 @@ describe("getPromptResult", () => {
     const text = (result!.messages[0].content as { text: string }).text;
     expect(text).toContain("Products");
     expect(text).toContain("products");
+  });
+
+  it("only recommends tools registered in the default profile", () => {
+    const names = builtinModules("agent-core").flatMap((m) => m.definitions.map((d) => d.name));
+    for (const { name } of manduPrompts) {
+      const message = getPromptResult(name, { resource: "items", description: "items" })!.messages[0].content;
+      if (message.type !== "text") throw new Error("Expected text prompt");
+      expect(message.text).toContain("mandu.agent.verify");
+      for (const tool of message.text.match(/mandu[._][a-z_]+(?:[.][a-z_]+)*/g) ?? []) {
+        expect(names).toContain(tool);
+      }
+    }
   });
 
   it("unknown prompt returns null", () => {

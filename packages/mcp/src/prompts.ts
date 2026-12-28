@@ -40,54 +40,30 @@ function capitalize(s: string): string {
 
 type PromptHandler = (args: Record<string, string>) => GetPromptResult;
 
+const workflow = `Inspect the project with mandu.agent.context. Use mandu.docs.search and mandu.docs.get for framework conventions.
+Use mandu.agent.plan with explicit typed operations. Preview the plan with mandu.agent.apply before executing approved changes.
+Run the affected tests and mandu.agent.verify. For failures, inspect mandu.agent.repair suggestions and verify again.`;
+
 const promptHandlers: Record<string, PromptHandler> = {
-  "new-feature": (args) => msg(`Create a new feature: ${args.description}
+  "new-feature": ({ description }) => msg(`Create a new feature: ${description}
 
-Follow these steps using Mandu MCP tools:
+${workflow}
+Start with a file-system route. Add a contract for a public API, a slot for a separate server loader, and a client boundary only for interactive UI.`),
 
-1. Read current route manifest: Resource mandu://routes
-2. Read project config: Resource mandu://config
-3. Negotiate the feature spec: Tool mandu.negotiate
-4. Generate scaffold: Tool mandu.negotiate.scaffold
-5. If client interactivity needed, create island: Tool mandu_create_island
-   Use @mandujs/core/client with wrapComponent(Component) or island({ setup, render })
-6. If data requirements exist, create slot: Tool mandu_create_slot
-   Slots are server-side data loaders that run before render
-7. If API is exposed, define contract: Tool mandu_create_contract
-   Contracts are Zod schemas for validation and OpenAPI generation
-8. Validate architecture: Tool mandu_guard_check
-9. Run brain doctor: Tool mandu_brain_diagnose`),
+  debug: ({ symptom }) => msg(`Diagnose ${symptom || "the reported error"} in the Mandu project.
 
-  "debug": (args) => msg(`${args.symptom ? `Diagnose this error: ${args.symptom}` : "Diagnose errors in the Mandu project"}
+Use mandu.agent.context and read mandu://errors. Reproduce the symptom before editing.
+Run mandu.agent.verify, inspect mandu.agent.repair suggestions, and add a regression test for the smallest fix.
+Re-run the reproduction and verify the result.`),
 
-Follow these diagnostic steps using Mandu MCP tools:
+  "add-crud": ({ resource }) => {
+    const name = capitalize(resource);
+    return msg(`Create a CRUD API for '${resource}'.
 
-1. Check client-side errors: Tool mandu.kitchen.errors
-2. Check recent build/runtime errors: Resource mandu://errors
-3. Check architecture rule violations: Resource mandu://watch/warnings
-4. Run brain doctor for structural analysis: Tool mandu_brain_diagnose
-5. Verify route manifest: Resource mandu://routes
-6. Inspect specific route slot: Resource mandu://slots/{routeId}
-7. Run guard check: Tool mandu_guard_check
-
-After identifying root cause, fix and re-run checks to confirm.`),
-
-  "add-crud": (args) => {
-    const r = args.resource;
-    const R = capitalize(r);
-    return msg(`Create a complete CRUD API for the '${r}' resource.
-
-Follow these steps using Mandu MCP tools:
-
-1. Read project config: Resource mandu://config
-2. Create API routes: Tool mandu.negotiate
-   - GET/POST for /api/${r}, GET/PUT/DELETE for /api/${r}/[id]
-3. Define contracts: Tool mandu_create_contract
-   - Create${R}Schema, Update${R}Schema, ${R}ResponseSchema
-4. Generate scaffold: Tool mandu.negotiate.scaffold
-5. Create data slot for list page: Tool mandu_create_slot
-6. Validate: Tool mandu_guard_check + Tool mandu_brain_diagnose
-7. Verify routes: Resource mandu://routes`);
+${workflow}
+Implement GET and POST at /api/${resource} and GET, PUT and DELETE at /api/${resource}/[id].
+Define Create${name}Schema, Update${name}Schema and ${name}ResponseSchema alongside the handlers.
+Test successful requests, invalid inputs and missing records.`);
   },
 };
 

@@ -310,7 +310,7 @@ const references: ReferenceApp[] = [
     source: "demo/auth-starter",
     async prepare(appDir) {
       await runCommand(
-        ["bun", "run", cliEntry, "db", "apply", "--ci"],
+        [process.execPath, "run", cliEntry, "db", "apply", "--ci"],
         appDir,
         { DATABASE_URL: "sqlite://./app.db" },
       );
@@ -403,7 +403,7 @@ async function installReferenceDependencies(appDir: string): Promise<void> {
 
 async function stageTemplateApp(reference: ReferenceApp, runRoot: string, appDir: string): Promise<void> {
   await runCommand([
-    "bun", "run", cliEntry, "create", reference.id,
+    process.execPath, "run", cliEntry, "create", reference.id,
     "--template", reference.template!, "--yes", "--no-install",
   ], runRoot);
   await installReferenceDependencies(appDir);
@@ -411,18 +411,20 @@ async function stageTemplateApp(reference: ReferenceApp, runRoot: string, appDir
 
 async function verifyReference(reference: ReferenceApp, appDir: string): Promise<void> {
   console.log(`  lock   ${reference.id}`);
-  await runCommand(["bun", "run", cliEntry, "lock"], appDir);
+  await runCommand([process.execPath, "run", cliEntry, "lock"], appDir);
   if (reference.prepare) {
     console.log(`  setup  ${reference.id}`);
     await reference.prepare(appDir);
   }
   console.log(`  build  ${reference.id}`);
-  await runCommand(["bun", "run", cliEntry, "build"], appDir);
+  await runCommand([process.execPath, "run", cliEntry, "build"], appDir);
   console.log(`  check  ${reference.id}`);
-  await runCommand(["bun", "run", cliEntry, "check"], appDir);
+  await runCommand([process.execPath, "run", cliEntry, "check"], appDir);
 
   const port = await getFreePort();
-  const server = startCommand(["bun", "run", cliEntry, "start"], appDir, port);
+  // Spawn Bun directly. On Windows killing the bun.cmd shim leaves
+  // the actual server running and holding the staged app directory.
+  const server = startCommand([process.execPath, "run", cliEntry, "start"], appDir, port);
   try {
     await waitForContract(server, () => reference.assert(`http://127.0.0.1:${port}`));
   } catch (error) {

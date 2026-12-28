@@ -52,7 +52,6 @@ import {
 import { validateImportPath } from "./security";
 import {
   createRuntimeDevtoolsAdapter,
-  recordRuntimeRequest,
   shouldRecordRuntimeRequest,
   type RuntimeDevtoolsAdapter,
   type RuntimeKitchenHandler,
@@ -247,7 +246,7 @@ export interface ServerOptions {
    * Issue #191 — override dev-mode `_devtools.js` injection.
    * Wired from `ManduConfig.dev.devtools`.
    *   - `true`      → force inject on every page (SSR-only + Kitchen).
-   *   - `false`     → force skip on every page.
+   *   - `false`     → skip injection and disable the Kitchen dashboard.
    *   - `undefined` → default. Inject iff the page's route has at least
    *                   one island. Pure-SSR pages download zero devtools.
    */
@@ -1121,93 +1120,6 @@ function createDefaultAppFactory(registry: ServerRegistry) {
   };
 }
 
-async function resolveInlineClientHydrationTarget(
-  route: {
-    id: string;
-    componentModule?: string;
-    clientModule?: string;
-    clientExportName?: string;
-    hydration?: HydrationConfig;
-    boundaries?: unknown[];
-  },
-  rootDir: string,
-  src: string,
-): Promise<InlineClientHydrationTarget | undefined> {
-  if (!route.clientModule || !src) {
-    return undefined;
-  }
-  if (route.boundaries && route.boundaries.length > 0) {
-    return undefined;
-  }
-
-  const legacyRuntimeScan = process.env.MANDU_LEGACY_RUNTIME_PARTIAL_SCAN === "1";
-  if (!legacyRuntimeScan) {
-    return undefined;
-  }
-
-  try {
-    const module = await import(path.join(rootDir, route.clientModule));
-    const component = resolveInlineClientHydrationComponent(module, route);
-
-    if (!component) return undefined;
-
-    return {
-      routeId: route.id,
-      src,
-      priority: route.hydration?.priority ?? "visible",
-      component,
-      legacyRuntimeScan,
-      sourceFile: route.componentModule ?? route.clientModule,
-    };
-  } catch (error) {
-    console.warn(
-      `[Mandu] Failed to resolve inline client hydration target for "${route.id}":`,
-      error,
-    );
-    return undefined;
-  }
-}
-
-function resolveInlineClientHydrationComponent(
-  module: Record<string, unknown>,
-  route: { id: string; clientModule?: string; clientExportName?: string },
-): unknown {
-  if (module.default) return module.default;
-
-  const candidates = [
-    route.clientExportName && route.clientExportName !== "default" ? route.clientExportName : undefined,
-    inferInlineClientExportNameFromPath(route.clientModule),
-    inferInlineClientExportNameFromRouteId(route.id),
-  ].filter((candidate, index, values): candidate is string =>
-    !!candidate && values.indexOf(candidate) === index
-  );
-
-  for (const candidate of candidates) {
-    if (module[candidate]) return module[candidate];
-  }
-
-  const runtimeExports = Object.keys(module).filter((name) => name !== "__esModule");
-  return runtimeExports.length === 1 ? module[runtimeExports[0]] : undefined;
-}
-
-function inferInlineClientExportNameFromPath(clientModulePath: string | undefined): string | undefined {
-  if (!clientModulePath) return undefined;
-  const basename = path.basename(clientModulePath).replace(/\.[cm]?[jt]sx?$/, "");
-  const withoutClientSuffix = basename.replace(/\.(client|island)$/, "");
-  return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(withoutClientSuffix)
-    ? withoutClientSuffix
-    : undefined;
-}
-
-function inferInlineClientExportNameFromRouteId(routeId: string): string | undefined {
-  const pascal = routeId
-    .split(/[^A-Za-z0-9]+/)
-    .filter(Boolean)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join("");
-  return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(pascal) ? pascal : undefined;
-}
-
 const INTERNAL_CACHE_ENDPOINT = "/_mandu/cache";
 
 // ========== Request Handler ==========
@@ -1347,7 +1259,7 @@ async function handleRequestObserved(
           duration: elapsed,
           correlationId,
           error: true,
-          recordRequest: recordRuntimeRequest,
+          recordRequest: registry.devtoolsAdapter?.recordRequest,
         });
       }
     }
@@ -1384,7 +1296,7 @@ async function handleRequestObserved(
         duration: elapsed,
         correlationId,
         cacheStatus: cacheHdr || undefined,
-        recordRequest: recordRuntimeRequest,
+        recordRequest: registry.devtoolsAdapter?.recordRequest,
       });
     }
   }
@@ -2158,8 +2070,12 @@ async function renderPageSSR(
     );
     const routeBundle = settings.bundleManifest?.bundles[route.id];
     const bundleSrc = routeBundle?.js ? `${routeBundle.js}?t=${Date.now()}` : "";
-    const inlineClientHydration = needsIslandHydration && !useStreaming
-      ? await resolveInlineClientHydrationTarget(route, settings.rootDir, bundleSrc)
+    const inlineClientHydration = needsIslandHydration && !useStreaming &&
+      process.env.MANDU_LEGACY_RUNTIME_PARTIAL_SCAN === "1" &&
+      !route.boundaries?.length && route.clientModule && bundleSrc
+      ? await (await import("./legacy-hydration")).resolveInlineClientHydrationTarget(
+          route, settings.rootDir, bundleSrc,
+        )
       : undefined;
 
     let app = appCreator({
@@ -3961,15 +3877,12 @@ export function startServer(manifest: RoutesManifest, options: ServerOptions = {
   // ─── End Phase 18.ζ ────────────────────────────────────────────────────
 
   // Runtime devtools / Kitchen dashboard (dev mode only)
-  const devtoolsAdapter = createRuntimeDevtoolsAdapter({
-    isDev,
-    rootDir,
-    manifest,
-    guardConfig,
-  });
-  devtoolsAdapter.start();
-  registry.devtoolsAdapter = devtoolsAdapter;
-  registry.kitchen = devtoolsAdapter.kitchen;
+  if (isDev && devtools !== false) {
+    const adapter = createRuntimeDevtoolsAdapter({ isDev, rootDir, manifest, guardConfig });
+    adapter.start();
+    registry.devtoolsAdapter = adapter;
+    registry.kitchen = adapter.kitchen;
+  }
 
   const router = new Router(manifest.routes);
 

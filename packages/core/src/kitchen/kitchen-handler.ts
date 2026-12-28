@@ -25,7 +25,8 @@ import { eventBus } from "../observability/event-bus";
 import fs from "fs/promises";
 import path from "path";
 
-export const KITCHEN_PREFIX = "/__kitchen";
+import { KITCHEN_PREFIX } from "./prefix";
+export { KITCHEN_PREFIX };
 
 function reverseCopy<T>(items: readonly T[]): T[] {
   const reversed: T[] = [];

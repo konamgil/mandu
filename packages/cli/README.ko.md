@@ -252,7 +252,7 @@ bun test --watch   # 감시 모드
 | Claude Desktop | `.claude.json` | Yes |
 | Gemini CLI | `.gemini/settings.json` | Yes |
 
-`@mandujs/mcp` 서버가 `mandu_negotiate`, `mandu_generate_scaffold`, `mandu_guard` 등의 도구를 제공하여 AI 에이전트가 아키텍처를 자동으로 스캐폴딩, 검증, 유지합니다.
+`@mandujs/mcp`의 기본 설정은 에이전트 작업 6개와 문서 도구 2개를 제공합니다. `mandu.agent.context`로 프로젝트를 확인하고 `mandu.agent.verify`로 변경을 검증하세요.
 
 ## 요구 사항
 

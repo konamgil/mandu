@@ -40,6 +40,19 @@ MCP 기본 profile에는 위 여섯 action과 `mandu.docs.search`,
 `mandu.docs.get`만 노출한다. domain별 저수준 도구는 내부 handler이며 기본
 agent surface가 아니다.
 
+### 앱과 프레임워크 저장소의 검증
+
+앱에서 `mandu check --json`을 실행하면 첫 빌드 전에도 경로를 메모리에서 스캔하고
+슬롯과 계약을 연결한다. 이 모드는 경로 매니페스트를 쓰거나 자동 수정하지 않는다.
+`legacy.diagnostics`에는 규칙 ID, 파일, 원인과 수정 제안이 들어간다.
+`lint`와 `compiler`에서 선택 검사의 실행 여부를 확인한다.
+브라우저 동작과 프로덕션 번들은 앱의 테스트와 빌드로 별도 검증한다.
+
+기본 MCP는 내부 도구를 로드하지 않는다. 이전 통합의 저수준 도구가 꼭 필요한
+경우에만 별도 프로세스에서 `MANDU_MCP_PROFILE=internal`을 사용한다.
+새 앱에는 ATE 전용 CI를 설치하지 않는다. 기존 앱의 워크플로는 그대로 유지된다.
+개발 서버에서 `dev.devtools: false`는 Kitchen 대시보드도 비활성화한다.
+
 ## 3. 공식 skills
 
 | Domain | Skill | 최소 검증 |

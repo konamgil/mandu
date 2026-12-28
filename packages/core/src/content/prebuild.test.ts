@@ -306,7 +306,18 @@ describe("resolvePrebuildTimeout", () => {
 describe("runPrebuildScripts — timeout surface (Issue #203)", () => {
   let dir = "";
   beforeEach(() => { dir = mktmp("timeout-"); });
-  afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
+  // On Windows the killed child can hold its working directory briefly after exit.
+  afterEach(async () => {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await fs.promises.rm(dir, { recursive: true, force: true });
+        return;
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "EBUSY" || attempt >= 10) throw error;
+        await Bun.sleep(50);
+      }
+    }
+  });
 
   it("honours MANDU_PREBUILD_TIMEOUT_MS env override when timeoutMs omitted", async () => {
     const originalEnv = process.env[PREBUILD_TIMEOUT_ENV];

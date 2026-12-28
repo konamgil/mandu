@@ -227,7 +227,7 @@ export async function buildExecutableAgentPlan(
     throw new Error("an executable agent plan requires at least one typed operation");
   }
 
-  const preview = buildAgentPlan({ intent: options.intent });
+  const preview = buildAgentPlan({ intent: options.intent, rootDir });
   const operations: AgentOperation[] = [];
   const seenTargets = new Set<string>();
   const seenIds = new Set<string>();

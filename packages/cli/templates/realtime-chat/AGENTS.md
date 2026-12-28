@@ -19,27 +19,15 @@ bun test                 # 테스트 실행
 npm install / yarn install / pnpm install
 ```
 
-## Agent-Native 작업 프로토콜
+## 에이전트 작업 방법
 
-파일을 바로 수정하기 전에 Mandu MCP와 설치된 Mandu skills를 먼저 확인하세요.
+1. 설치된 Mandu 스킬 중 작업에 맞는 것을 사용한다. 공식 스킬은 `mandu-agent-workflow`, `mandu-fs-routes`, `mandu-contract`, `mandu-hydration`, `mandu-guard`, `mandu-testing`이다.
+2. MCP가 연결돼 있으면 `mandu.agent.context`로 구조를 확인한다. 문서는 `mandu.docs.search`와 `mandu.docs.get`으로 조회한다.
+3. 변경 계획은 `mandu.agent.plan`으로 만든다. `mandu.agent.apply`는 기본적으로 미리보기이며 실제 쓰기에는 명시적인 작업 목록과 실행 옵션이 필요하다.
+4. `mandu.agent.verify`로 검증하고 문제가 있으면 `mandu.agent.repair`로 원인과 조치 방법을 확인한다. 에이전트 설정 동기화에는 `mandu.agent.sync`를 쓴다.
+5. MCP가 없으면 `mandu agent <단계>`와 소스 편집을 사용한다. 필요한 도구가 없으면 사용한 대체 경로와 검증 결과를 알린다.
 
-1. 작업 도메인을 분류하세요: route, API, contract, slot, island, guard, debug, deploy, release, docs.
-2. 해당 Mandu skill이 있으면 먼저 사용하세요.
-3. route/contract/slot/guard/hydration/build/diagnosis 작업은 MCP tool이 있으면 우선 사용하세요.
-4. MCP나 skill을 사용할 수 없으면 이유를 기록하고 CLI/source fallback을 사용하세요.
-
-도구 선택 기준:
-
-| 작업 | 우선 경로 |
-|------|----------|
-| route/page/API 생성 | MCP route/scaffold tools 또는 `mandu-fs-routes`, `mandu-create-api` skill |
-| contract 변경 | contract MCP tools, contract validation |
-| slot/filling 변경 | `mandu-slot` skill, slot MCP tools |
-| architecture/import 문제 | Guard MCP tools, `mandu-guard-guide` skill |
-| island/hydration 문제 | `mandu-hydration` skill, hydration/build checks |
-| 오류 조사 | `mandu-debug` skill, `mandu_doctor`/targeted tests |
-
-작업 완료 보고에는 선택한 skill, 사용한 MCP tool, fallback, 변경 파일, 검증 명령을 포함하세요.
+간단한 API는 `app/api/<이름>/route.ts`에서 시작한다. 별도 로더나 계약이 필요하면 경로 ID에 맞춰 `spec/slots/<id>.slot.ts`와 `spec/contracts/<id>.contract.ts`를 연결한다. `bun run check`로 경로와 계약을 확인하고 변경한 기능의 테스트를 실행한다.
 
 ## 프로젝트 구조
 
@@ -107,25 +95,12 @@ import { Button } from "@/client/shared/ui/button";
 bun install     # 최초 설치
 bun run dev     # 개발 서버 (http://localhost:3333)
 bun run build   # 프로덕션 빌드
-bun run guard   # 아키텍처 검증
+bun run check   # 경로, 아키텍처, 계약 검증
 ```
-
-## AI 에이전트 MCP 설정
-
-이 프로젝트는 `@mandujs/mcp` MCP 서버를 통해 AI 에이전트와 통합됩니다.
-`mandu init` 시 자동으로 설정 파일이 생성됩니다:
-
-| 에이전트 | 설정 파일 | 비고 |
-|----------|-----------|------|
-| Claude Code | `.mcp.json` | 자동 연결 |
-| Claude Desktop | `.claude.json` | 로컬 범위 |
-| Gemini CLI | `.gemini/settings.json` | 자동 연결 |
-
-MCP 서버가 제공하는 도구: `mandu_negotiate`, `mandu_generate_scaffold`, `mandu_guard` 등
 
 ## 기술 스택
 
-- **Runtime**: Bun 1.x
+- **Runtime**: Bun 1.5.0
 - **Framework**: Mandu (React 19 + Bun native)
 - **Styling**: Tailwind CSS v4
 - **Language**: TypeScript 5.x
