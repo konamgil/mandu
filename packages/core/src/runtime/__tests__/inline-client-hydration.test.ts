@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
 import React from "react";
 import type { BundleManifest } from "../../bundler/types";
 import type { RoutesManifest } from "../../spec/schema";
@@ -68,7 +67,8 @@ export function CommentsSection({ pledgeId, initialComments }) {
       "utf-8",
     );
 
-    const imported = await import(`${pathToFileURL(clientPath).href}?t=${Date.now()}`);
+    // Match the server import exactly. Bun 1.5 treats query strings as distinct modules.
+    const imported = await import(clientPath);
     const CommentsSection = imported.CommentsSection as React.ComponentType<{
       pledgeId: string;
       initialComments: Array<{ id: string; body: string }>;
@@ -152,7 +152,7 @@ export function CommentsSection({ pledgeId, initialComments }) {
     await resetTestRoot();
 
     const routeId = "pledges-$id";
-    const clientModule = "src/client/widgets/comments-section/CommentsSection.client.tsx";
+    const clientModule = "src/client/widgets/default-comments/CommentsSection.client.tsx";
     const clientPath = path.join(TEST_ROOT, clientModule);
     await mkdir(path.dirname(clientPath), { recursive: true });
     await writeFile(
@@ -173,7 +173,8 @@ export function CommentsSection({ pledgeId, initialComments }) {
       "utf-8",
     );
 
-    const imported = await import(`${pathToFileURL(clientPath).href}?t=${Date.now()}`);
+    // Match the server import exactly. Bun 1.5 treats query strings as distinct modules.
+    const imported = await import(clientPath);
     const CommentsSection = imported.CommentsSection as React.ComponentType<{
       pledgeId: string;
       initialComments: Array<{ id: string; body: string }>;
