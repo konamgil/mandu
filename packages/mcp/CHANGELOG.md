@@ -1,5 +1,14 @@
 # @mandujs/mcp
 
+## 0.39.0-beta.4
+
+### Patch Changes
+
+- [`a146d66`](https://github.com/konamgil/mandu/commit/a146d66715ebf3d2e67fa2755829c93c287854d1) Thanks [@konamgil](https://github.com/konamgil)! - Load the Kitchen dashboard, legacy hydration scanner and internal MCP tools only when needed. Align plans with the eight default MCP tools and the commands installed in an application. Run Guard on freshly discovered routes in JSON checks, report contract diagnostics once, and omit test fixtures and inactive Labs adapters from product packages. New starter apps no longer receive ATE workflows. Explicitly disabling devtools also disables the Kitchen dashboard.
+
+- Updated dependencies [[`a146d66`](https://github.com/konamgil/mandu/commit/a146d66715ebf3d2e67fa2755829c93c287854d1), [`57a47b9`](https://github.com/konamgil/mandu/commit/57a47b9918b703e5e1ae6d394af592840ad883f6)]:
+  - @mandujs/core@0.55.0-beta.4
+
 ## 0.39.0-beta.3
 
 ### Patch Changes

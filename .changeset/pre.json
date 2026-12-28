@@ -13,7 +13,9 @@
     "bun-1-5-toolchain",
     "bun-sql-template-compatibility",
     "fresh-buns-smile",
+    "lean-product-defaults",
     "quiet-dumplings-refound",
+    "starter-compiler-api",
     "tailwind-native-load-diagnostics"
   ]
 }
