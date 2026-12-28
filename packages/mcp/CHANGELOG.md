@@ -1,5 +1,14 @@
 # @mandujs/mcp
 
+## 0.39.0-beta.3
+
+### Patch Changes
+
+- [`3e30a03`](https://github.com/konamgil/mandu/commit/3e30a03e1d576a80ee9f29f0e1ac5d32d25b920d) Thanks [@konamgil](https://github.com/konamgil)! - Update the development and release toolchain, starter projects, and default Docker and Railway deployments to Bun 1.5.0. Keep Bun 1.4.0 as the minimum supported runtime.
+
+- Updated dependencies [[`3e30a03`](https://github.com/konamgil/mandu/commit/3e30a03e1d576a80ee9f29f0e1ac5d32d25b920d)]:
+  - @mandujs/core@0.55.0-beta.3
+
 ## 0.39.0-beta.2
 
 ### Patch Changes
