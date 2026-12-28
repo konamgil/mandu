@@ -1,5 +1,15 @@
 import { describe, expect, test } from "bun:test";
-import { resolveNpmDistTag } from "./publish";
+import { isRegistrySpec, resolveNpmDistTag } from "./publish";
+
+describe("publishable dependency specs", () => {
+  it("accepts exact registry aliases and rejects local and unversioned targets", () => {
+    expect(isRegistrySpec("npm:typescript@6.0.3")).toBe(true);
+    expect(isRegistrySpec("npm:@scope/pkg@1.0.0")).toBe(true);
+    for (const ref of ["file:../lib", "workspace:*", "catalog:", "npm:pkg@latest", "npm:pkg@file:../lib", "npm:pkg@1.0.0/other"]) {
+      expect(isRegistrySpec(ref)).toBe(false);
+    }
+  });
+});
 
 describe("resolveNpmDistTag", () => {
   test("uses latest for stable versions", () => {

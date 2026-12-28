@@ -210,12 +210,10 @@ async function resolveWorkspaceDeps(
   //   file:      — local path (works in install but bad UX for npm users)
   //   github:    — github shorthand (works but unreliable for prod)
   //   git+...:   — git protocol (slow + unreliable)
-  // 새 type이 생길 수 있으니 화이트리스트 방식: ^, ~, 절대버전, version range만 통과.
-  const SAFE_SPEC_RE = /^(\^|~|<|>|=|\d)|^(latest|next|beta|alpha|canary|\*)$/;
   for (const deps of [pkgJson.dependencies, pkgJson.devDependencies, pkgJson.peerDependencies, pkgJson.optionalDependencies]) {
     if (!deps) continue;
     for (const [name, version] of Object.entries(deps)) {
-      if (!SAFE_SPEC_RE.test(version)) {
+      if (!isRegistrySpec(version)) {
         throw new Error(
           `Unpublishable dep spec in ${filePath} after resolution: ${name}=${version}. ` +
             `npm registry cannot install this. Aborting publish.`
@@ -229,6 +227,13 @@ async function resolveWorkspaceDeps(
   }
 
   return { original, resolved };
+}
+
+export function isRegistrySpec(version: string): boolean {
+  // Published compiler API aliases must point to a pinned registry release.
+  const pinnedAlias = /^npm:(?:@[a-z0-9_-]+\/)?[a-z0-9][a-z0-9._-]*@\d+\.\d+\.\d+$/;
+  return pinnedAlias.test(version) ||
+    /^(\^|~|<|>|=|\d)|^(latest|next|beta|alpha|canary|\*)$/.test(version);
 }
 
 /**
