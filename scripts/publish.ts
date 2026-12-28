@@ -380,11 +380,13 @@ async function main() {
         // 안정 버전은 latest, prerelease는 beta/alpha/rc 등 semver 식별자를
         // dist-tag로 사용합니다. NPM_DIST_TAG로 명시적인 override도 가능합니다.
         // --otp는 NPM_OTP 있을 때만 추가.
-        const result = NPM_OTP
-          ? await $`cd ${pkgPath} && npm publish --access public --tag ${distTag} --registry=${NPM_REGISTRY} --otp=${NPM_OTP}`.text()
-          : await $`cd ${pkgPath} && npm publish --access public --tag ${distTag} --registry=${NPM_REGISTRY}`.text();
+        // Inherit the terminal so npm can request interactive browser approval.
+        const child = Bun.spawn([
+          "npm", "publish", "--access", "public", "--tag", distTag,
+          "--registry=" + NPM_REGISTRY, ...(NPM_OTP ? ["--otp=" + NPM_OTP] : []),
+        ], { cwd: pkgPath, stdin: "inherit", stdout: "inherit", stderr: "inherit" });
+        if (await child.exited !== 0) throw new Error("npm publish failed");
         console.log(`   ✅ Published to npm`);
-        console.log(result);
         publishedPackages.push({ name: pkgJson.name, version: pkgJson.version });
       }
 
